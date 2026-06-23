@@ -11,6 +11,7 @@ import dev.claimsplus.command.TrustListCommand;
 import dev.claimsplus.config.ClaimsPlusConfig;
 import dev.claimsplus.config.ConfigReferenceWriter;
 import dev.claimsplus.listener.ProtectionListener;
+import dev.claimsplus.menu.ClaimMenuService;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -32,6 +33,8 @@ public final class ClaimsPlusPlugin extends JavaPlugin {
         claimService = new ClaimService(this, claimsConfig, claimDataStore);
 
         registerCommands();
+        getServer().getPluginManager().registerEvents(new ClaimMenuService(claimService), this);
+        getServer().getPluginManager().registerEvents(claimService.displayService(), this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(claimService), this);
         claimService.start();
 

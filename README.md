@@ -2,7 +2,7 @@
 
 **Join the SQWARE Discord: [discord.sqware.gg](https://discord.sqware.gg).**
 
-ClaimsPlus is a GriefPrevention-style land claim plugin for Paper servers. Players place an emerald block to create a protected 32x32 claim, then manage trust with simple commands.
+ClaimsPlus is a land claim plugin for Paper servers. Players place an emerald block to create a protected 32x32 claim, then manage trust with simple commands.
 
 Use it when you want Minecraft land protection that is easier to explain than region tools and lighter than complex claim systems.
 
@@ -16,12 +16,14 @@ Use it when you want Minecraft land protection that is easier to explain than re
 - Public trust support for shared farms, doors, or containers.
 - Temporary client-side claim border preview.
 - Placement preview while holding the claim block.
+- Right-click claim anchor GUI for info, borders, and trust shortcuts.
+- Optional claim info displays above loaded claim anchors using DecentHolograms when installed or native Paper text displays otherwise.
 - Protection for common bypasses: explosions, pistons, fluid flow, hoppers, containers, dispensers, sponge absorption, tree growth, item frames, armor stands, vehicles, mobs, villagers, shearing, leashing, and buckets.
 - Claim data saved in `plugins/ClaimsPlus/claims.yml`.
 
 ## Requirements
 
-- Paper `26.1.2+`
+- Paper `26.2+`
 - Java `25+`
 - Maven wrapper included
 
@@ -32,6 +34,10 @@ Place an emerald block to create a claim. The emerald block is the anchor. Break
 To expand a claim, place another emerald block anywhere in the next unclaimed tile directly north, east, south, or west of one of your existing claim tiles. If a player tries placing inside their own claim, ClaimsPlus cancels the placement and highlights the nearest available tile in the direction they are facing. Expansion tiles use the size of the tile they connect to and cannot overlap any existing claim. Trust applies to the whole connected group.
 
 While holding an emerald block, players see a temporary border for the claim tile that would be created at the block they are targeting. When a claim is created or expanded, the owner briefly sees a fake block border. No real border blocks are placed.
+
+Right-click a claim anchor to open the claim control GUI. It shows claim info, border preview, trust list, and public trust status. Sneak-right-click bypasses the GUI by default so players can still interact with the block normally.
+
+ClaimsPlus can also show a small claim info label above each loaded claim anchor. Set `claim-display.provider: auto` to use DecentHolograms when present, or native Paper `TextDisplay` entities when it is not installed.
 
 ## Commands
 

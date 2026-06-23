@@ -3,16 +3,23 @@ package dev.claimsplus.util;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
 
 public final class Text {
     private static final Pattern HEX_COLOR = Pattern.compile("&#([A-Fa-f0-9]{6})");
+    private static final LegacyComponentSerializer LEGACY_COMPONENTS = LegacyComponentSerializer.legacySection();
 
     private Text() {
     }
 
     public static String color(String text) {
         return ChatColor.translateAlternateColorCodes('&', replaceHex(text == null ? "" : text));
+    }
+
+    public static Component component(String text) {
+        return LEGACY_COMPONENTS.deserialize(color(text));
     }
 
     public static String render(String template, Map<String, String> placeholders) {

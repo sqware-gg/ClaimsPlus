@@ -1,8 +1,11 @@
 package dev.claimsplus.config;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -37,6 +40,18 @@ public final class ClaimsPlusConfig {
     private int claimPreviewRangeBlocks;
     private int claimPreviewRefreshTicks;
     private int claimPreviewDurationTicks;
+    private boolean claimMenuEnabled;
+    private boolean claimMenuSneakBypass;
+    private String claimMenuTitle;
+    private boolean claimDisplayEnabled;
+    private String claimDisplayProvider;
+    private double claimDisplayYOffset;
+    private float claimDisplayViewRangeBlocks;
+    private int claimDisplayLineWidth;
+    private boolean claimDisplayShadowed;
+    private boolean claimDisplaySeeThrough;
+    private Color claimDisplayBackgroundColor;
+    private List<String> claimDisplayLines;
     private boolean feedbackSoundsEnabled;
     private float feedbackSoundVolume;
     private float feedbackSoundPitch;
@@ -92,6 +107,33 @@ public final class ClaimsPlusConfig {
         claimPreviewRangeBlocks = Math.max(1, plugin.getConfig().getInt("visual-border.placement-preview.range-blocks", 6));
         claimPreviewRefreshTicks = Math.max(1, plugin.getConfig().getInt("visual-border.placement-preview.refresh-ticks", 10));
         claimPreviewDurationTicks = Math.max(1, plugin.getConfig().getInt("visual-border.placement-preview.duration-ticks", 14));
+        claimMenuEnabled = plugin.getConfig().getBoolean("claim-menu.enabled", true);
+        claimMenuSneakBypass = plugin.getConfig().getBoolean("claim-menu.sneak-bypass", true);
+        claimMenuTitle = plugin.getConfig().getString("claim-menu.title", "&#2ECC71Claim Control");
+        if (claimMenuTitle == null || claimMenuTitle.isBlank()) {
+            claimMenuTitle = "&#2ECC71Claim Control";
+        }
+        claimDisplayEnabled = plugin.getConfig().getBoolean("claim-display.enabled", true);
+        claimDisplayProvider = plugin.getConfig().getString("claim-display.provider", "auto");
+        if (claimDisplayProvider == null || claimDisplayProvider.isBlank()) {
+            claimDisplayProvider = "auto";
+        }
+        claimDisplayYOffset = Math.max(0.0D, plugin.getConfig().getDouble("claim-display.y-offset", 1.35D));
+        claimDisplayViewRangeBlocks = (float) Math.max(1.0D, plugin.getConfig().getDouble("claim-display.view-range-blocks", 32.0D));
+        claimDisplayLineWidth = Math.max(40, plugin.getConfig().getInt("claim-display.line-width", 180));
+        claimDisplayShadowed = plugin.getConfig().getBoolean("claim-display.shadowed", true);
+        claimDisplaySeeThrough = plugin.getConfig().getBoolean("claim-display.see-through", false);
+        claimDisplayBackgroundColor = readColor("claim-display.background-color", "#66000000");
+        claimDisplayLines = new ArrayList<>(plugin.getConfig().getStringList("claim-display.lines"));
+        if (claimDisplayLines.isEmpty()) {
+            claimDisplayLines = List.of(
+                    "&#2ECC71{owner}'s Claim",
+                    "&7Tiles: &f{tiles} &8| &7Trusted: &f{trusted-count}",
+                    "&8Right-click the block"
+            );
+        } else {
+            claimDisplayLines = List.copyOf(claimDisplayLines);
+        }
         feedbackSoundsEnabled = plugin.getConfig().getBoolean("feedback.sounds.enabled", true);
         feedbackSoundVolume = (float) Math.max(0.0D, plugin.getConfig().getDouble("feedback.sounds.volume", 0.65D));
         feedbackSoundPitch = (float) Math.max(0.0D, plugin.getConfig().getDouble("feedback.sounds.pitch", 1.0D));
@@ -205,6 +247,54 @@ public final class ClaimsPlusConfig {
         return claimPreviewDurationTicks;
     }
 
+    public boolean claimMenuEnabled() {
+        return claimMenuEnabled;
+    }
+
+    public boolean claimMenuSneakBypass() {
+        return claimMenuSneakBypass;
+    }
+
+    public String claimMenuTitle() {
+        return claimMenuTitle;
+    }
+
+    public boolean claimDisplayEnabled() {
+        return claimDisplayEnabled;
+    }
+
+    public String claimDisplayProvider() {
+        return claimDisplayProvider;
+    }
+
+    public double claimDisplayYOffset() {
+        return claimDisplayYOffset;
+    }
+
+    public float claimDisplayViewRangeBlocks() {
+        return claimDisplayViewRangeBlocks;
+    }
+
+    public int claimDisplayLineWidth() {
+        return claimDisplayLineWidth;
+    }
+
+    public boolean claimDisplayShadowed() {
+        return claimDisplayShadowed;
+    }
+
+    public boolean claimDisplaySeeThrough() {
+        return claimDisplaySeeThrough;
+    }
+
+    public Color claimDisplayBackgroundColor() {
+        return claimDisplayBackgroundColor;
+    }
+
+    public List<String> claimDisplayLines() {
+        return claimDisplayLines;
+    }
+
     public boolean feedbackSoundsEnabled() {
         return feedbackSoundsEnabled;
     }
@@ -261,6 +351,42 @@ public final class ClaimsPlusConfig {
         }
         plugin.getLogger().warning("Invalid sound at " + path + ": " + configured);
         return fallbackSound;
+    }
+
+    private Color readColor(String path, String fallback) {
+        String configured = plugin.getConfig().getString(path, fallback);
+        if (configured == null || configured.isBlank() || configured.equalsIgnoreCase("none")) {
+            return null;
+        }
+        Color color = parseColor(configured);
+        if (color != null) {
+            return color;
+        }
+        Color fallbackColor = parseColor(fallback);
+        plugin.getLogger().warning("Invalid color at " + path + ": " + configured);
+        return fallbackColor;
+    }
+
+    private Color parseColor(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.startsWith("#")) {
+            normalized = normalized.substring(1);
+        } else if (normalized.startsWith("0x") || normalized.startsWith("0X")) {
+            normalized = normalized.substring(2);
+        }
+        try {
+            if (normalized.length() == 6) {
+                return Color.fromRGB((int) Long.parseLong(normalized, 16));
+            }
+            if (normalized.length() == 8) {
+                return Color.fromARGB((int) Long.parseLong(normalized, 16));
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
+        return null;
     }
 
     private Sound soundByName(String value) {

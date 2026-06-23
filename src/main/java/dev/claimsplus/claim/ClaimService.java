@@ -1,8 +1,10 @@
 package dev.claimsplus.claim;
 
 import dev.claimsplus.config.ClaimsPlusConfig;
+import dev.claimsplus.display.ClaimDisplayService;
 import dev.claimsplus.util.Text;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -33,6 +35,7 @@ public final class ClaimService {
     private final ClaimsPlusConfig config;
     private final ClaimDataStore store;
     private final ClaimBorderVisualizer borderVisualizer;
+    private final ClaimDisplayService displayService;
     private final Map<UUID, Long> protectedFeedbackAt = new HashMap<>();
     private final Map<UUID, Long> previewSuppressedUntil = new HashMap<>();
     private BukkitTask saveTask;
@@ -43,11 +46,14 @@ public final class ClaimService {
         this.config = config;
         this.store = store;
         this.borderVisualizer = new ClaimBorderVisualizer(plugin, config);
+        this.displayService = new ClaimDisplayService(plugin, config, this::placeholders, store::claims);
     }
 
     public void start() {
+        displayService.clear();
         scheduleSaveTask();
         schedulePreviewTask();
+        displayService.refreshAll(store.claims());
     }
 
     public void stop() {
@@ -60,12 +66,14 @@ public final class ClaimService {
             previewTask = null;
         }
         borderVisualizer.clearAllPreviews();
+        displayService.clear();
         previewSuppressedUntil.clear();
         save();
     }
 
     public void reload() {
         save();
+        displayService.clear();
         config.reload();
         store.reload();
         if (saveTask != null) {
@@ -80,6 +88,7 @@ public final class ClaimService {
         previewSuppressedUntil.clear();
         scheduleSaveTask();
         schedulePreviewTask();
+        displayService.refreshAll(store.claims());
     }
 
     public boolean save() {
@@ -88,6 +97,10 @@ public final class ClaimService {
 
     public ClaimsPlusConfig config() {
         return config;
+    }
+
+    public ClaimDisplayService displayService() {
+        return displayService;
     }
 
     public int claimCount() {
@@ -210,6 +223,7 @@ public final class ClaimService {
         );
         store.addClaim(claim);
         saveIfConfigured();
+        displayService.showOrUpdate(claim);
         borderVisualizer.show(player, claim);
         suppressClaimPreview(player);
         return ClaimResult.success("claim-created", placeholders(claim));
@@ -235,6 +249,7 @@ public final class ClaimService {
         store.addClaim(claim);
         mergeAdjacentOwnedGroups(claim);
         saveIfConfigured();
+        refreshClaimDisplays(claim);
         borderVisualizer.show(player, store.claimsInGroup(claim));
         suppressClaimPreview(player);
         Map<String, String> placeholders = placeholders(claim);
@@ -407,14 +422,20 @@ public final class ClaimService {
         if (!claim.isOwner(player.getUniqueId()) && !player.hasPermission("claimsplus.bypass")) {
             return ClaimResult.failure("anchor-owner-only", Map.of("owner", claim.ownerName()));
         }
+        Collection<Claim> affectedClaims = store.claimsInGroup(claim);
         store.removeClaim(claim.id());
         saveIfConfigured();
+        displayService.remove(claim);
+        refreshClaimDisplays(affectedClaims);
         return ClaimResult.success("claim-removed", placeholders(claim));
     }
 
     public ClaimResult removeClaimAdmin(Claim claim) {
+        Collection<Claim> affectedClaims = store.claimsInGroup(claim);
         store.removeClaim(claim.id());
         saveIfConfigured();
+        displayService.remove(claim);
+        refreshClaimDisplays(affectedClaims);
         return ClaimResult.success("claim-removed", placeholders(claim));
     }
 
@@ -426,10 +447,32 @@ public final class ClaimService {
         if (current.isEmpty()) {
             return ClaimResult.failure("not-in-claim", Map.of());
         }
-        Claim claim = current.get();
+        return showClaimBorder(player, current.get());
+    }
+
+    public ClaimResult showClaimBorder(Player player, Claim claim) {
+        if (!player.hasPermission("claimsplus.info")) {
+            return ClaimResult.failure("no-permission", Map.of());
+        }
+        if (claim == null) {
+            return ClaimResult.failure("not-in-claim", Map.of());
+        }
         borderVisualizer.show(player, store.claimsInGroup(claim));
         suppressClaimPreview(player);
         return ClaimResult.success("claim-border-shown", placeholders(claim));
+    }
+
+    public boolean canManageClaim(Player player, Claim claim) {
+        return claim != null
+                && player != null
+                && player.hasPermission("claimsplus.trust")
+                && (claim.isOwner(player.getUniqueId())
+                || player.hasPermission("claimsplus.bypass")
+                || claim.hasTrust(player, TrustType.PERMISSION));
+    }
+
+    public boolean publicTrustEnabled(Claim claim, TrustType type) {
+        return claim != null && type != TrustType.PERMISSION && claim.hasTrust(Claim.PUBLIC_TRUST, type);
     }
 
     public void previewClaimPlacement(Player player) {
@@ -580,6 +623,7 @@ public final class ClaimService {
             ));
         }
         saveIfConfigured();
+        refreshClaimDisplays(claim);
         notifyTrustedTarget(player, target, claim, type);
         return ClaimResult.success("trusted", Map.of(
                 "player", target.name(),
@@ -614,6 +658,7 @@ public final class ClaimService {
             return ClaimResult.failure("not-trusted", Map.of("player", target.name()));
         }
         saveIfConfigured();
+        refreshClaimDisplays(claim);
         notifyUntrustedTarget(player, target, claim);
         return ClaimResult.success("untrusted", Map.of("player", target.name()));
     }
@@ -752,6 +797,20 @@ public final class ClaimService {
     private void saveIfConfigured() {
         if (config.saveOnChange()) {
             save();
+        }
+    }
+
+    private void refreshClaimDisplays(Claim claim) {
+        for (Claim groupClaim : store.claimsInGroup(claim)) {
+            displayService.showOrUpdate(groupClaim);
+        }
+    }
+
+    private void refreshClaimDisplays(Collection<Claim> claims) {
+        for (Claim claim : claims) {
+            if (store.claimById(claim.id()).isPresent()) {
+                displayService.showOrUpdate(claim);
+            }
         }
     }
 
